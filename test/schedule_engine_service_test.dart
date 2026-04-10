@@ -106,6 +106,42 @@ void main() {
     expect(conflicts, isNotEmpty);
   });
 
+  test('single schedule should not conflict with itself', () {
+    final DateTime base = DateTime.now().add(const Duration(days: 1));
+    final Schedule only = createSchedule(
+      id: 'single',
+      recurrence: RecurrenceType.once,
+      startHour: 10,
+      endHour: 11,
+    ).copyWith(
+      start: DateTime(base.year, base.month, base.day, 10, 0),
+      end: DateTime(base.year, base.month, base.day, 11, 0),
+    );
+
+    final List<String> conflicts = engine.detectConflicts(<Schedule>[only]);
+    expect(conflicts, isEmpty);
+  });
+
+  test('duplicate records in memory do not generate false conflicts', () {
+    final DateTime base = DateTime.now().add(const Duration(days: 1));
+    final Schedule duplicate = createSchedule(
+      id: 'dup-id',
+      recurrence: RecurrenceType.once,
+      startHour: 10,
+      endHour: 11,
+    ).copyWith(
+      start: DateTime(base.year, base.month, base.day, 10, 0),
+      end: DateTime(base.year, base.month, base.day, 11, 0),
+      title: 'New Meeting',
+    );
+
+    final List<String> conflicts = engine.detectConflicts(<Schedule>[
+      duplicate,
+      duplicate.copyWith(),
+    ]);
+    expect(conflicts, isEmpty);
+  });
+
   test('next occurrence returns the nearest upcoming event', () {
     final Schedule later = Schedule(
       id: 'later',

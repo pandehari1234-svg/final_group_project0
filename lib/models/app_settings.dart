@@ -1,26 +1,28 @@
+enum AppThemeMode { light, dark }
+
 class AppSettings {
   AppSettings({
     this.languageCode = 'en',
     this.defaultReminderMinutes = 10,
     this.privacyModeEnabled = false,
+    this.appThemeMode = AppThemeMode.light,
     this.appLockEnabled = false,
-    this.biometricEnabled = false,
     this.pinCode,
   });
 
   final String languageCode;
   final int defaultReminderMinutes;
   final bool privacyModeEnabled;
+  final AppThemeMode appThemeMode;
   final bool appLockEnabled;
-  final bool biometricEnabled;
   final String? pinCode;
 
   AppSettings copyWith({
     String? languageCode,
     int? defaultReminderMinutes,
     bool? privacyModeEnabled,
+    AppThemeMode? appThemeMode,
     bool? appLockEnabled,
-    bool? biometricEnabled,
     String? pinCode,
     bool clearPinCode = false,
   }) {
@@ -28,8 +30,8 @@ class AppSettings {
       languageCode: languageCode ?? this.languageCode,
       defaultReminderMinutes: defaultReminderMinutes ?? this.defaultReminderMinutes,
       privacyModeEnabled: privacyModeEnabled ?? this.privacyModeEnabled,
+      appThemeMode: appThemeMode ?? this.appThemeMode,
       appLockEnabled: appLockEnabled ?? this.appLockEnabled,
-      biometricEnabled: biometricEnabled ?? this.biometricEnabled,
       pinCode: clearPinCode ? null : (pinCode ?? this.pinCode),
     );
   }
@@ -39,8 +41,8 @@ class AppSettings {
       'languageCode': languageCode,
       'defaultReminderMinutes': defaultReminderMinutes,
       'privacyModeEnabled': privacyModeEnabled,
+      'appThemeMode': appThemeMode.name,
       'appLockEnabled': appLockEnabled,
-      'biometricEnabled': biometricEnabled,
       'pinCode': pinCode,
     };
   }
@@ -50,8 +52,11 @@ class AppSettings {
       languageCode: json['languageCode'] as String? ?? 'en',
       defaultReminderMinutes: (json['defaultReminderMinutes'] as num?)?.toInt() ?? 10,
       privacyModeEnabled: json['privacyModeEnabled'] as bool? ?? false,
+      appThemeMode: AppThemeMode.values.firstWhere(
+        (AppThemeMode mode) => mode.name == json['appThemeMode'],
+        orElse: () => AppThemeMode.light,
+      ),
       appLockEnabled: json['appLockEnabled'] as bool? ?? false,
-      biometricEnabled: json['biometricEnabled'] as bool? ?? false,
       pinCode: json['pinCode'] as String?,
     );
   }

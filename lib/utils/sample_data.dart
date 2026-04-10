@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../models/meeting_profile.dart';
 import '../models/schedule.dart';
 import '../models/world_city.dart';
-import 'id_generator.dart';
 
 class SampleData {
   static List<MeetingProfile> profiles() {
@@ -44,44 +43,39 @@ class SampleData {
   }
 
   static List<Schedule> schedules() {
-    final DateTime now = DateTime.now();
-
-    final DateTime classStart = DateTime(now.year, now.month, now.day, 9, 0);
-    final DateTime classEnd = DateTime(now.year, now.month, now.day, 10, 30);
-
-    final DateTime projectStart = DateTime(now.year, now.month, now.day, 14, 0);
-    final DateTime projectEnd = DateTime(now.year, now.month, now.day, 15, 0);
-
-    return <Schedule>[
-      Schedule(
-        id: IdGenerator.newId(),
-        title: 'Morning Class',
-        start: classStart,
-        end: classEnd,
-        recurrence: RecurrenceType.weekdays,
-        mode: SoundModeType.vibrate,
-        reminderMinutes: 20,
-        profileId: 'study',
-      ),
-      Schedule(
-        id: IdGenerator.newId(),
-        title: 'Capstone Standup',
-        start: projectStart,
-        end: projectEnd,
-        recurrence: RecurrenceType.custom,
-        customWeekdays: const <int>[DateTime.monday, DateTime.wednesday, DateTime.friday],
-        mode: SoundModeType.silent,
-        reminderMinutes: 15,
-        profileId: 'work',
-      ),
-    ];
+    return <Schedule>[];
   }
 
   static const List<WorldCity> cities = <WorldCity>[
-    WorldCity(name: 'Sydney', country: 'Australia', utcOffsetMinutes: 600),
-    WorldCity(name: 'Kathmandu', country: 'Nepal', utcOffsetMinutes: 345),
-    WorldCity(name: 'London', country: 'United Kingdom', utcOffsetMinutes: 0),
-    WorldCity(name: 'New York', country: 'USA', utcOffsetMinutes: -300),
-    WorldCity(name: 'Tokyo', country: 'Japan', utcOffsetMinutes: 540),
+    WorldCity(
+      name: 'Sydney',
+      country: 'Australia',
+      utcOffsetMinutes: 600,
+      timezoneId: 'Australia/Sydney',
+    ),
+    WorldCity(
+      name: 'Kathmandu',
+      country: 'Nepal',
+      utcOffsetMinutes: 345,
+      timezoneId: 'Asia/Kathmandu',
+    ),
+    WorldCity(
+      name: 'London',
+      country: 'United Kingdom',
+      utcOffsetMinutes: 0,
+      timezoneId: 'Europe/London',
+    ),
+    WorldCity(
+      name: 'New York',
+      country: 'USA',
+      utcOffsetMinutes: -300,
+      timezoneId: 'America/New_York',
+    ),
+    WorldCity(
+      name: 'Tokyo',
+      country: 'Japan',
+      utcOffsetMinutes: 540,
+      timezoneId: 'Asia/Tokyo',
+    ),
   ];
 }

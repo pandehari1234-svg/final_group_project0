@@ -16,7 +16,6 @@ import 'notification_service.dart';
 import 'permission_dashboard_service.dart';
 import 'phone_mode_service.dart';
 import 'schedule_engine_service.dart';
-import 'security_service.dart';
 import 'smart_suggestion_service.dart';
 
 class AppController extends ChangeNotifier {
@@ -28,15 +27,13 @@ class AppController extends ChangeNotifier {
     required SmartSuggestionService suggestionService,
     required ExportImportService exportImportService,
     required PermissionDashboardService permissionDashboardService,
-    required SecurityService securityService,
   })  : _storage = storageService,
         _engine = scheduleEngineService,
         _notifications = notificationService,
         _phoneMode = phoneModeService,
         _suggestions = suggestionService,
         _exportImport = exportImportService,
-        _permissionDashboard = permissionDashboardService,
-        _securityService = securityService;
+        _permissionDashboard = permissionDashboardService;
 
   final LocalStorageService _storage;
   final ScheduleEngineService _engine;
@@ -45,11 +42,14 @@ class AppController extends ChangeNotifier {
   final SmartSuggestionService _suggestions;
   final ExportImportService _exportImport;
   final PermissionDashboardService _permissionDashboard;
-  final SecurityService _securityService;
 
   bool _isInitialized = false;
   bool _isBusy = false;
   String? _initializationError;
+  bool _startupPermissionCheckComplete = false;
+  bool _startupRequirementsGranted = false;
+  List<String> _missingStartupPermissions = <String>[];
+  bool _exactAlarmPermissionGranted = true;
 
   List<Schedule> _schedules = <Schedule>[];
   List<MeetingProfile> _profiles = <MeetingProfile>[];
@@ -65,6 +65,11 @@ class AppController extends ChangeNotifier {
   bool get isInitialized => _isInitialized;
   bool get isBusy => _isBusy;
   String? get initializationError => _initializationError;
+  bool get startupPermissionCheckComplete => _startupPermissionCheckComplete;
+  bool get startupRequirementsGranted => _startupRequirementsGranted;
+  List<String> get missingStartupPermissions =>
+      List<String>.unmodifiable(_missingStartupPermissions);
+  bool get exactAlarmPermissionGranted => _exactAlarmPermissionGranted;
 
   List<Schedule> get schedules => List<Schedule>.unmodifiable(_schedules);
   List<MeetingProfile> get profiles => List<MeetingProfile>.unmodifiable(_profiles);
@@ -76,6 +81,40 @@ class AppController extends ChangeNotifier {
   bool get supportsPhoneSoundControl => _phoneMode.supportsPhoneSoundControl;
 
   List<WorldCity> get worldCities => List<WorldCity>.unmodifiable(_worldCities);
+
+  Future<void> bootstrapApp() async {
+    _isBusy = true;
+    _initializationError = null;
+    _startupPermissionCheckComplete = false;
+    _startupRequirementsGranted = false;
+    _missingStartupPermissions = <String>[];
+    notifyListeners();
+
+    try {
+      final StartupPermissionGateStatus permissionStatus =
+          await _notifications.requestStartupPermissions();
+      _startupPermissionCheckComplete = true;
+      _startupRequirementsGranted = permissionStatus.requiredGranted;
+      _missingStartupPermissions = permissionStatus.missingRequiredPermissions;
+      _exactAlarmPermissionGranted = permissionStatus.exactAlarmGranted;
+
+      if (!_startupRequirementsGranted) {
+        _isInitialized = false;
+        _isBusy = false;
+        notifyListeners();
+        return;
+      }
+
+      await initialize();
+    } catch (e) {
+      _startupPermissionCheckComplete = true;
+      _startupRequirementsGranted = false;
+      _isInitialized = false;
+      _isBusy = false;
+      _initializationError = 'Initialization failed: $e';
+      notifyListeners();
+    }
+  }
 
   Future<void> initialize() async {
     _isBusy = true;
@@ -94,13 +133,11 @@ class AppController extends ChangeNotifier {
         _profiles = SampleData.profiles();
       }
 
-      if (_schedules.isEmpty) {
-        _schedules = SampleData.schedules();
-      }
-
       if (_worldCities.isEmpty) {
         _worldCities = List<WorldCity>.from(SampleData.cities);
       }
+
+      _worldCities = _withKnownTimezones(_worldCities);
 
       final bool isLanguageSupported = AppLocalizations.supportedLocales
           .map((Locale locale) => locale.languageCode)
@@ -111,6 +148,7 @@ class AppController extends ChangeNotifier {
 
       await _persistAll();
       await _notifications.scheduleReminders(_schedules);
+      _exactAlarmPermissionGranted = _notifications.exactAlarmPermissionGranted;
       _permissionStatus = await _permissionDashboard.buildStatus();
       _startRuntimeModeTimer();
 
@@ -127,7 +165,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> resetLocalDataAndReinitialize() async {
     _profiles = SampleData.profiles();
-    _schedules = SampleData.schedules();
+    _schedules = <Schedule>[];
     _worldCities = List<WorldCity>.from(SampleData.cities);
     _settings = AppSettings();
     await _persistAll();
@@ -243,14 +281,14 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setAppLock(bool enabled) async {
-    _settings = _settings.copyWith(appLockEnabled: enabled);
+  Future<void> setThemeMode(AppThemeMode mode) async {
+    _settings = _settings.copyWith(appThemeMode: mode);
     await _storage.saveSettings(_settings);
     notifyListeners();
   }
 
-  Future<void> setBiometricLock(bool enabled) async {
-    _settings = _settings.copyWith(biometricEnabled: enabled);
+  Future<void> setAppLock(bool enabled) async {
+    _settings = _settings.copyWith(appLockEnabled: enabled);
     await _storage.saveSettings(_settings);
     notifyListeners();
   }
@@ -261,12 +299,12 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> unlockWithBiometric() async {
-    return _securityService.authenticateWithBiometric();
-  }
-
   bool unlockWithPin(String input) {
-    return _securityService.verifyPin(input: input, savedPin: _settings.pinCode);
+    final String? savedPin = _settings.pinCode;
+    if (savedPin == null || savedPin.isEmpty) {
+      return false;
+    }
+    return input == savedPin;
   }
 
   Future<bool> runQuickActionSilence30Minutes() async {
@@ -315,6 +353,10 @@ class AppController extends ChangeNotifier {
   Future<void> requestEssentialPermissions() async {
     await _permissionDashboard.requestEssentialPermissions();
     await refreshPermissionStatus();
+  }
+
+  Future<void> retryStartupPermissionFlow() async {
+    await bootstrapApp();
   }
 
   Future<bool> openSystemSettings() {
@@ -458,5 +500,34 @@ class AppController extends ChangeNotifier {
       settings: _settings,
     );
     await _storage.saveWorldCities(_worldCities);
+  }
+
+  static const Map<String, String> _knownCityTimezones = <String, String>{
+    'sydney|australia': 'Australia/Sydney',
+    'kathmandu|nepal': 'Asia/Kathmandu',
+    'london|united kingdom': 'Europe/London',
+    'new york|usa': 'America/New_York',
+    'tokyo|japan': 'Asia/Tokyo',
+  };
+
+  List<WorldCity> _withKnownTimezones(List<WorldCity> cities) {
+    return cities.map((WorldCity city) {
+      if (city.timezoneId != null && city.timezoneId!.isNotEmpty) {
+        return city;
+      }
+
+      final String key = '${city.name.trim().toLowerCase()}|${city.country.trim().toLowerCase()}';
+      final String? timezoneId = _knownCityTimezones[key];
+      if (timezoneId == null) {
+        return city;
+      }
+
+      return WorldCity(
+        name: city.name,
+        country: city.country,
+        utcOffsetMinutes: city.utcOffsetMinutes,
+        timezoneId: timezoneId,
+      );
+    }).toList();
   }
 }

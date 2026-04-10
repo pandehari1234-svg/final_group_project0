@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class PermissionStatusItem {
@@ -25,9 +28,18 @@ class PermissionDashboardService {
     try {
       await Permission.notification.request();
     } catch (_) {}
+
     try {
       await Permission.accessNotificationPolicy.request();
     } catch (_) {}
+
+    // Do NOT request Permission.storage blindly.
+    // On Android 13+ this is outdated and often stays denied.
+    // If your export/import uses a file picker, the picker itself usually handles access.
+    if (!kIsWeb && Platform.isAndroid) {
+      return;
+    }
+
     try {
       await Permission.storage.request();
     } catch (_) {}
@@ -38,9 +50,21 @@ class PermissionDashboardService {
   }
 
   Future<List<PermissionStatusItem>> buildStatus() async {
-    final PermissionStatus notification = await _safeStatus(Permission.notification);
-    final PermissionStatus policy = await _safeStatus(Permission.accessNotificationPolicy);
-    final PermissionStatus storage = await _safeStatus(Permission.storage);
+    final PermissionStatus notification =
+        await _safeStatus(Permission.notification);
+
+    final PermissionStatus policy =
+        await _safeStatus(Permission.accessNotificationPolicy);
+
+    PermissionStatus storage = PermissionStatus.denied;
+
+    if (!kIsWeb && Platform.isAndroid) {
+      // On Android 13+ or modern Android flows, broad storage permission may not apply.
+      // Mark it as not required for dashboard purposes unless your app truly depends on it.
+      storage = PermissionStatus.granted;
+    } else {
+      storage = await _safeStatus(Permission.storage);
+    }
 
     return <PermissionStatusItem>[
       PermissionStatusItem(

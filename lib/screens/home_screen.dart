@@ -114,7 +114,7 @@ class _HomeScreenState extends State<HomeScreen> {
             if (!supportsPhoneSoundControl) ...<Widget>[
               const SizedBox(height: 8),
               Card(
-                color: Colors.amber.shade50,
+                color: Theme.of(context).colorScheme.surfaceContainer,
                 child: const ListTile(
                   leading: Icon(Icons.info_outline),
                   title: Text('Phone sound automation is unavailable on this platform.'),

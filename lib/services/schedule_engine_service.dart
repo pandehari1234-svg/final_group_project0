@@ -104,6 +104,10 @@ class ScheduleEngineService {
   }
 
   List<String> detectConflicts(List<Schedule> schedules) {
+    if (schedules.where((Schedule item) => item.enabled).length < 2) {
+      return <String>[];
+    }
+
     final DateTime now = DateTime.now();
     final List<ScheduleOccurrence> occurrences = expandOccurrencesInRange(
       schedules: schedules,
@@ -111,11 +115,28 @@ class ScheduleEngineService {
       rangeEnd: now.add(const Duration(days: 30)),
     );
 
+    final Set<String> seenOccurrenceFingerprints = <String>{};
+    final List<ScheduleOccurrence> uniqueOccurrences = <ScheduleOccurrence>[];
+    for (final ScheduleOccurrence occurrence in occurrences) {
+      final String fingerprint = '${occurrence.schedule.title.trim().toLowerCase()}|'
+          '${occurrence.start.toIso8601String()}|'
+          '${occurrence.end.toIso8601String()}|'
+          '${occurrence.schedule.mode.name}|'
+          '${occurrence.schedule.profileId}';
+
+      if (seenOccurrenceFingerprints.add(fingerprint)) {
+        uniqueOccurrences.add(occurrence);
+      }
+    }
+
     final Set<String> conflicts = <String>{};
-    for (int i = 0; i < occurrences.length; i++) {
-      for (int j = i + 1; j < occurrences.length; j++) {
-        final ScheduleOccurrence a = occurrences[i];
-        final ScheduleOccurrence b = occurrences[j];
+    for (int i = 0; i < uniqueOccurrences.length; i++) {
+      for (int j = i + 1; j < uniqueOccurrences.length; j++) {
+        final ScheduleOccurrence a = uniqueOccurrences[i];
+        final ScheduleOccurrence b = uniqueOccurrences[j];
+        if (a.schedule.id == b.schedule.id) {
+          continue;
+        }
         if (a.overlapsWith(b)) {
           final List<String> pair = <String>[a.schedule.title, b.schedule.title]..sort();
           final String key = '${pair[0]}|${pair[1]}|${a.start.toIso8601String()}';

@@ -65,12 +65,6 @@ class PrivacySecurityScreen extends StatelessWidget {
                       value: controller.settings.appLockEnabled,
                       onChanged: controller.setAppLock,
                     ),
-                    SwitchListTile(
-                      title: const Text('Enable Biometric Unlock'),
-                      subtitle: const Text('Falls back to PIN when unavailable'),
-                      value: controller.settings.biometricEnabled,
-                      onChanged: controller.setBiometricLock,
-                    ),
                     ListTile(
                       title: const Text('PIN Management'),
                       subtitle: Text(

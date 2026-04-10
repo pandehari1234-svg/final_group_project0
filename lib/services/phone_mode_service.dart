@@ -1,5 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:sound_mode/permission_handler.dart';
 import 'package:sound_mode/sound_mode.dart';
 import 'package:sound_mode/utils/ringer_mode_statuses.dart';
 
@@ -17,13 +19,22 @@ class PhoneModeService {
     if (!supportsPhoneSoundControl) {
       return false;
     }
-    final PermissionStatus status = await Permission.accessNotificationPolicy.status;
-    if (status.isGranted) {
-      return true;
+
+    if (Platform.isAndroid) {
+      try {
+        final bool granted = await PermissionHandler.permissionsGranted ?? false;
+        if (granted) {
+          return true;
+        }
+
+        await PermissionHandler.openDoNotDisturbSetting();
+        return false;
+      } catch (_) {
+        return false;
+      }
     }
-    final PermissionStatus requestResult =
-        await Permission.accessNotificationPolicy.request();
-    return requestResult.isGranted;
+
+    return false;
   }
 
   Future<bool> applyMode(SoundModeType mode) async {
@@ -40,6 +51,7 @@ class PhoneModeService {
       final RingerModeStatus target = mode == SoundModeType.silent
           ? RingerModeStatus.silent
           : RingerModeStatus.vibrate;
+
       await SoundMode.setSoundMode(target);
       return true;
     } catch (_) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/app_localizations.dart';
+import '../models/app_settings.dart';
 import '../services/app_controller.dart';
 import 'privacy_security_screen.dart';
 
@@ -32,6 +33,27 @@ class SettingsScreen extends StatelessWidget {
               onChanged: (String? value) {
                 if (value != null) {
                   controller.setLanguage(value);
+                }
+              },
+            ),
+            const SizedBox(height: 16),
+            Text('Theme', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<AppThemeMode>(
+              initialValue: controller.settings.appThemeMode,
+              items: const <DropdownMenuItem<AppThemeMode>>[
+                DropdownMenuItem<AppThemeMode>(
+                  value: AppThemeMode.light,
+                  child: Text('Light'),
+                ),
+                DropdownMenuItem<AppThemeMode>(
+                  value: AppThemeMode.dark,
+                  child: Text('Dark'),
+                ),
+              ],
+              onChanged: (AppThemeMode? value) {
+                if (value != null) {
+                  controller.setThemeMode(value);
                 }
               },
             ),
